@@ -69,6 +69,7 @@ tests/CapexScope.Tests テスト
 ```
 
 C# / .NET 10、Blazor WebAssembly。グラフは外部のライブラリを使わず SVG で描いています。
+- デザインは「投資の提案書」: 判断の結果を、黒地に金の二重の枠の表紙にし、NPV を大きな数字で見せます。ほかのページは白い紙に金の罫線。見出しは明朝体、数字の書体は Bodoni Moda（SIL Open Font License、`wwwroot/fonts` に同梱。外のサーバーには読みに行きません）
 
 ## ライセンス
 
