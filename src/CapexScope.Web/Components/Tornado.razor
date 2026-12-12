@@ -1,28 +1,37 @@
-@* トルネード図（それぞれの変化を上下に動かしたとき、結果がどれだけ動くか） *@
+@* トルネード図（それぞれの前提を上下に動かしたとき、結果がどれだけ動くか）。HTML で描く *@
 @{
     double max = Items.SelectMany(i => new[] { Math.Abs(i.Down), Math.Abs(i.Up) }).DefaultIfEmpty(1).Max();
     if (max == 0) max = 1;
-    double w = 960, label = 210, rowH = 30, top = 8, mid = label + (w - label) / 2, half = (w - label) / 2 - 64;
-    double h = top + rowH * Items.Count + 10;
-    double X(double v) => mid + v / max * half;
+    // 中央が 50%。値の文字の分として、左右に 20% ずつ残す
+    double W(double v) => Math.Abs(v) / max * 30;
 }
-<svg class="chart" viewBox="0 0 @ChartScale.F(w) @ChartScale.F(h)" role="img" aria-label="@AriaLabel">
-    <line class="zero" x1="@ChartScale.F(mid)" x2="@ChartScale.F(mid)" y1="@ChartScale.F(top)" y2="@ChartScale.F(h - 6)" />
-    @for (int i = 0; i < Items.Count; i++)
+<div class="hbars tornado" role="img" aria-label="@AriaLabel">
+    @foreach (var it in Items)
     {
-        var it = Items[i];
-        double y = top + rowH * i;
-        <g>
-            <text x="@ChartScale.F(label - 10)" y="@ChartScale.F(y + rowH / 2 + 4)" text-anchor="end">@it.Label</text>
-            @foreach (var (v, isUp) in new[] { (it.Down, false), (it.Up, true) })
-            {
-                double x1 = X(v);
-                <rect x="@ChartScale.F(Math.Min(mid, x1))" y="@ChartScale.F(y + 5)" width="@ChartScale.F(Math.Max(1, Math.Abs(x1 - mid)))" height="@ChartScale.F(rowH - 10)" rx="3" fill="@(v >= 0 ? "var(--pos)" : "var(--neg)")" opacity="@(isUp ? "0.9" : "0.55")"><title>@it.Label（@(isUp ? "上げる" : "下げる")）: @(Format?.Invoke(v) ?? ChartScale.Compact(v))</title></rect>
-                <g><text x="@ChartScale.F(v >= 0 ? x1 + 5 : x1 - 5)" y="@ChartScale.F(y + rowH / 2 + 4)" text-anchor="@(v >= 0 ? "start" : "end")" class="value-label">@(Format?.Invoke(v) ?? ChartScale.Compact(v))</text></g>
-            }
-        </g>
+        <div class="hbar-row">
+            <div class="hbar-label" title="@it.Label">@it.Label</div>
+            <div class="hbar-track">
+                <div class="mid"></div>
+                @foreach (var (v, isUp) in new[] { (it.Down, false), (it.Up, true) })
+                {
+                    double w = Math.Max(0.6, W(v));
+                    string color = v >= 0 ? "var(--pos)" : "var(--neg)";
+                    string label = Format?.Invoke(v) ?? ChartScale.Compact(v);
+                    if (v >= 0)
+                    {
+                        <div class="hbar-bar @(isUp ? "" : "down")" style="left:50%;width:@P(w)%;background:@color" title="@($"{it.Label}（{(isUp ? "上げる" : "下げる")}）: {label}")"></div>
+                        <div class="hbar-value" style="left:calc(@P(50 + w)% + 4px)">@label</div>
+                    }
+                    else
+                    {
+                        <div class="hbar-bar @(isUp ? "" : "down")" style="left:@P(50 - w)%;width:@P(w)%;background:@color" title="@($"{it.Label}（{(isUp ? "上げる" : "下げる")}）: {label}")"></div>
+                        <div class="hbar-value" style="right:calc(@P(50 + w)% + 4px)">@label</div>
+                    }
+                }
+            </div>
+        </div>
     }
-</svg>
+</div>
 
 @code {
     public sealed record Item(string Label, double Down, double Up);
@@ -30,4 +39,6 @@
     [Parameter, EditorRequired] public IReadOnlyList<Item> Items { get; set; } = [];
     [Parameter] public Func<double, string>? Format { get; set; }
     [Parameter] public string AriaLabel { get; set; } = "トルネード図";
+
+    private static string P(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 }

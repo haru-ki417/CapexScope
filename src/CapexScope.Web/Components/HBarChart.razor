@@ -1,35 +1,37 @@
-@* 横の棒グラフ（順位を見せる。選んだものを色で目立たせ、中央値の線を引ける） *@
+@* 横の棒グラフ（順位を見せる）。HTML で描くので、スマホでも文字が読める *@
 @{
     var vals = Items.Select(i => i.Value).Where(v => !double.IsNaN(v)).ToList();
     if (Reference is { } rv) vals.Add(rv);
-    var scale = ChartScale.Nice(vals.DefaultIfEmpty(0).Min(), vals.DefaultIfEmpty(1).Max(), 5, IncludeZero);
-    double w = 640, label = 150, right = 70, rowH = 26, top = 6;
-    double h = top + rowH * Items.Count + 22;
-    double X(double v) => label + (v - scale.Min) / (scale.Max - scale.Min) * (w - label - right);
+    double min = IncludeZero ? Math.Min(0, vals.DefaultIfEmpty(0).Min()) : vals.DefaultIfEmpty(0).Min();
+    double max = Math.Max(IncludeZero ? 0 : double.MinValue, vals.DefaultIfEmpty(1).Max());
+    if (!IncludeZero) { double pad = (max - min) * 0.15 + 1e-9; min -= pad; }
+    if (max - min < 1e-12) max = min + 1;
+    // 値の文字を置く場所を右に残す
+    double X(double v) => (v - min) / (max - min) * 72;
+    double zero = X(Math.Clamp(0, min, max));
 }
-<svg class="chart" viewBox="0 0 @ChartScale.F(w) @ChartScale.F(h)" role="img" aria-label="@AriaLabel">
-    @foreach (var t in scale.Ticks())
+<div class="hbars" role="img" aria-label="@AriaLabel">
+    @foreach (var it in Items)
     {
-        <line class="grid-line" x1="@ChartScale.F(X(t))" x2="@ChartScale.F(X(t))" y1="@ChartScale.F(top)" y2="@ChartScale.F(h - 20)" />
-        <g><text x="@ChartScale.F(X(t))" y="@ChartScale.F(h - 6)" text-anchor="middle">@ChartScale.Compact(t)</text></g>
+        double x = double.IsNaN(it.Value) ? zero : X(it.Value);
+        double left = IncludeZero ? Math.Min(zero, x) : 0, width = IncludeZero ? Math.Abs(x - zero) : x;
+        <div class="hbar-row @(it.Highlight ? "on" : "")">
+            <div class="hbar-label" title="@it.Label">@it.Label</div>
+            <div class="hbar-track">
+                <div class="hbar-bar" style="left:@P(left)%;width:@P(Math.Max(0.6, width))%"></div>
+                <div class="hbar-value" style="left:calc(@P(left + width)% + 6px)">@(Format?.Invoke(it.Value) ?? ChartScale.Compact(it.Value))</div>
+                @if (Reference is { } r && it == Items[0])
+                {
+                    <div class="hbar-ref" style="left:@P(X(r))%"><span class="hbar-ref-label">@ReferenceLabel</span></div>
+                }
+                else if (Reference is { } r2)
+                {
+                    <div class="hbar-ref" style="left:@P(X(r2))%"></div>
+                }
+            </div>
+        </div>
     }
-    @for (int i = 0; i < Items.Count; i++)
-    {
-        var it = Items[i];
-        double y = top + rowH * i;
-        double x0 = X(Math.Max(scale.Min, Math.Min(0, scale.Max))), x1 = double.IsNaN(it.Value) ? x0 : X(it.Value);
-        <g>
-            <text x="@ChartScale.F(label - 8)" y="@ChartScale.F(y + rowH / 2 + 4)" text-anchor="end" style="@(it.Highlight ? "fill:var(--text);font-weight:700" : "")">@it.Label</text>
-            <rect x="@ChartScale.F(Math.Min(x0, x1))" y="@ChartScale.F(y + 5)" width="@ChartScale.F(Math.Max(1, Math.Abs(x1 - x0)))" height="@ChartScale.F(rowH - 10)" rx="3" fill="@(it.Highlight ? "var(--accent)" : "var(--c6)")" opacity="@(it.Highlight ? "1" : "0.45")" />
-            <text x="@ChartScale.F(Math.Max(x0, x1) + 6)" y="@ChartScale.F(y + rowH / 2 + 4)" class="value-label">@(Format?.Invoke(it.Value) ?? ChartScale.Compact(it.Value))</text>
-        </g>
-    }
-    @if (Reference is { } r)
-    {
-        <line x1="@ChartScale.F(X(r))" x2="@ChartScale.F(X(r))" y1="@ChartScale.F(top)" y2="@ChartScale.F(h - 20)" stroke="var(--neg)" stroke-width="1.4" stroke-dasharray="5 4" />
-        <g><text x="@ChartScale.F(X(r) + 4)" y="@ChartScale.F(top + 10)" style="fill:var(--neg)">@ReferenceLabel</text></g>
-    }
-</svg>
+</div>
 
 @code {
     public sealed record Item(string Label, double Value, bool Highlight);
@@ -40,4 +42,6 @@
     [Parameter] public bool IncludeZero { get; set; } = true;
     [Parameter] public Func<double, string>? Format { get; set; }
     [Parameter] public string AriaLabel { get; set; } = "棒グラフ";
+
+    private static string P(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 }
