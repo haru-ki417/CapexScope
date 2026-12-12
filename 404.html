@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>CapexScope — 医療機器の投資判断</title>
+    <meta name="description" content="CT・MRI・内視鏡などの医療機器の投資を、減価償却・税・資金の出し方まで入れて、NPV・IRR・回収期間・感度分析・モンテカルロで判断する計算アプリ。" />
+    <meta name="theme-color" content="#141310" />
+    <base href="/CapexScope/" />
+    <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+    <link rel="apple-touch-icon" href="icons/icon-192.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="preload" href="fonts/bodoni-moda-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/app.css" />
+    <script type="importmap">{
+  "imports": {
+    "./_framework/blazor.webassembly.js": "./_framework/blazor.webassembly.sqtsbfbg9z.js",
+    "./_framework/dotnet.js": "./_framework/dotnet.6gyvz434is.js",
+    "./_framework/dotnet.native.js": "./_framework/dotnet.native.bbiwzaak48.js",
+    "./_framework/dotnet.runtime.js": "./_framework/dotnet.runtime.l54crp4aof.js"
+  },
+  "scopes": {},
+  "integrity": {
+    "./_framework/blazor.webassembly.js": "sha256-bENDTeVDygKcWY0OWLqeiW3G77gsr9+HwOycG+C0gYA=",
+    "./_framework/blazor.webassembly.sqtsbfbg9z.js": "sha256-bENDTeVDygKcWY0OWLqeiW3G77gsr9+HwOycG+C0gYA=",
+    "./_framework/dotnet.6gyvz434is.js": "sha256-JoMKNYBsSxFAAhA2jLs8UgjnochWtaRhC6if+uzg8KM=",
+    "./_framework/dotnet.js": "sha256-JoMKNYBsSxFAAhA2jLs8UgjnochWtaRhC6if+uzg8KM=",
+    "./_framework/dotnet.native.bbiwzaak48.js": "sha256-SdDlvEu8c0iHGxmLq87F729/b/ZV4MXsRiYPEBeHugI=",
+    "./_framework/dotnet.native.js": "sha256-SdDlvEu8c0iHGxmLq87F729/b/ZV4MXsRiYPEBeHugI=",
+    "./_framework/dotnet.runtime.js": "sha256-CV91s0qrgeRX6YQJtZMc3TAjlZUHYJFvXPEmv2nIgjE=",
+    "./_framework/dotnet.runtime.l54crp4aof.js": "sha256-CV91s0qrgeRX6YQJtZMc3TAjlZUHYJFvXPEmv2nIgjE="
+  }
+}</script>
+</head>
+<body style="background:#e8e4db;color:#1c1a16">
+    <div id="app">
+        <div class="boot">
+            <svg class="boot-logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" fill="#141310" stroke="#dcbd78" /><path d="M8 22c3.5 0 4.5-5 8-5s3.5 2 8-6" fill="none" stroke="#dcbd78" stroke-width="2" stroke-linecap="round" /><circle cx="16" cy="17" r="1.8" fill="#dcbd78" /></svg>
+            <div class="boot-name">CapexScope</div>
+            <div class="boot-bar"><span></span></div>
+            <div class="boot-text">読み込んでいます… <span class="boot-pct"></span></div>
+            <noscript><p>このアプリを使うには JavaScript を有効にしてください。</p></noscript>
+        </div>
+    </div>
+    <div id="blazor-error-ui" role="alert">
+        問題が起きました。<a href="" class="reload">読み込み直す</a>
+        <a class="dismiss" aria-label="閉じる">✕</a>
+    </div>
+    <script src="_framework/blazor.webassembly.sqtsbfbg9z.js" autostart="false"></script>
+    <script src="js/boot.js"></script>
+    <script src="js/chartfit.js"></script>
+</body>
+</html>
