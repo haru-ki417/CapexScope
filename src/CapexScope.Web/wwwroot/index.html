@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>CapexScope — 医療機器の投資判断</title>
+    <meta name="description" content="CT・MRI・内視鏡などの医療機器の投資を、減価償却・税・資金の出し方まで入れて、NPV・IRR・回収期間・感度分析・モンテカルロで判断する計算アプリ。" />
+    <meta name="theme-color" content="#c4620e" />
+    <base href="/CapexScope/" />
+    <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+    <link rel="apple-touch-icon" href="icons/icon-192.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/app.css" />
+    <script type="importmap"></script>
+</head>
+<body>
+    <div id="app">
+        <div class="boot">
+            <svg class="boot-logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="7" fill="#c4620e" /><path d="M7 21c4 0 5-6 9-6s4 3 9-7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" /><circle cx="16" cy="15" r="2.4" fill="#fff" /></svg>
+            <div class="boot-name">CapexScope</div>
+            <div class="boot-bar"><span></span></div>
+            <div class="boot-text">読み込んでいます… <span class="boot-pct"></span></div>
+            <noscript><p>このアプリを使うには JavaScript を有効にしてください。</p></noscript>
+        </div>
+    </div>
+    <div id="blazor-error-ui" role="alert">
+        問題が起きました。<a href="" class="reload">読み込み直す</a>
+        <a class="dismiss" aria-label="閉じる">✕</a>
+    </div>
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js" autostart="false"></script>
+    <script src="js/boot.js"></script>
+</body>
+</html>

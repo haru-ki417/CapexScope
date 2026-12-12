@@ -1,0 +1,66 @@
+@inherits StateComponent
+
+@{
+    var cmp = Evaluation.CompareFinancing(P);
+    var best = cmp.MaxBy(c => c.Metrics.Npv);
+    var loan = Loan.Schedule((long)Math.Round(P.AcquisitionCost * P.LoanPercent / 100), P.LoanRatePercent, P.LoanYears, P.Repayment);
+}
+<div class="page-head">
+    <div>
+        <h1>資金の出し方</h1>
+        <p class="lead">同じ機器・同じ使い方で、手元の資金で買う・借り入れて買う・リースで借りる の 3 つを比べます。</p>
+    </div>
+</div>
+
+<div class="grid three" style="margin-bottom:16px">
+    @foreach (var (kind, m, pay) in cmp)
+    {
+        var k = kind;
+        <button class="card kpi fin-card @(k == P.Financing ? "selected" : "")" @onclick="() => S.UpdateAsync(p => p with { Financing = k })">
+            <div class="kpi-label">@k.Label() @if (k == best.Kind) { <span class="badge pos">いちばん有利</span> } @if (k == P.Financing) { <span class="badge accent">選択中</span> }</div>
+            <div class="kpi-value @(m.Npv >= 0 ? "pos" : "neg")">@SignedYen(m.Npv)</div>
+            <div class="kpi-sub">NPV ・ 支払の合計 @Yen(pay)</div>
+        </button>
+    }
+</div>
+
+<div class="grid two">
+    <div class="card">
+        <div class="card-head"><h2>NPV の比較</h2></div>
+        <HBarChart Items="@cmp.Select(c => new HBarChart.Item(c.Kind.Label(), c.Metrics.Npv, c.Kind == P.Financing)).ToList()" Format="v => SignedYen(v)" AriaLabel="資金の出し方ごとの NPV" />
+        <ul class="small" style="margin-top:8px">
+            <li><b>手元の資金</b>: 利息がかからない。ただし、そのお金をほかに使えなくなる（割引率で見ている）。</li>
+            <li><b>借入</b>: 金利が割引率より低ければ、借りたほうが NPV が高くなる。利息は税を減らす。</li>
+            <li><b>リース</b>: 最初のお金はいらないが、リース料には金利・保険・手数料が入るので、合計の支払は多くなりやすい。機器を持たないので、売却額はない。</li>
+        </ul>
+    </div>
+    <div class="card">
+        @if (P.Financing == FinancingKind.Loan && loan.Count > 0)
+        {
+            <div class="card-head"><h2>返済の予定（@P.Repayment.Label()）</h2><span class="small muted">@Yen(loan[0].OpeningBalance) ・ 年 @P.LoanRatePercent.ToString("0.##", CultureInfo.InvariantCulture)% ・ @P.LoanYears 年</span></div>
+            <div class="table-wrap">
+                <table class="table compact">
+                    <thead><tr><th>年</th><th class="num">期首の残高</th><th class="num">利息</th><th class="num">元金</th><th class="num">返済額</th><th class="num">期末の残高</th></tr></thead>
+                    <tbody>@foreach (var r in loan) { <tr><td>@r.Year</td><td class="num">@N(r.OpeningBalance)</td><td class="num">@N(r.Interest)</td><td class="num">@N(r.Principal)</td><td class="num">@N(r.Payment)</td><td class="num">@N(r.ClosingBalance)</td></tr> }</tbody>
+                    <tfoot><tr><td class="nowrap">合計</td><td></td><td class="num">@N(loan.Sum(r => r.Interest))</td><td class="num">@N(loan.Sum(r => r.Principal))</td><td class="num">@N(loan.Sum(r => r.Payment))</td><td></td></tr></tfoot>
+                </table>
+            </div>
+        }
+        else if (P.Financing == FinancingKind.Lease)
+        {
+            var rows = Projection.Build(P);
+            <div class="card-head"><h2>リース料</h2></div>
+            <p>月 @Yen(P.AcquisitionCost * P.LeaseMonthlyRatePercent / 100)（取得価額の @P.LeaseMonthlyRatePercent.ToString("0.###", CultureInfo.InvariantCulture)%）× 12 か月 × @P.LeaseYears 年 ＝ <b>@Yen(P.AcquisitionCost * P.LeaseMonthlyRatePercent / 100 * 12 * P.LeaseYears)</b></p>
+            <p class="small muted">買う場合（@Yen(P.AcquisitionCost)）との差 @Yen(P.AcquisitionCost * P.LeaseMonthlyRatePercent / 100 * 12 * P.LeaseYears - P.AcquisitionCost) が、リース会社の金利・保険・手数料の分です。@(P.Years > P.LeaseYears ? $"{P.LeaseYears} 年目のあとは再リース（年 {Yen(rows.Last().LeasePayment)}）。" : "")</p>
+        }
+        else
+        {
+            <div class="card-head"><h2>手元の資金で買う</h2></div>
+            <p>導入のときに @Yen(P.AcquisitionCost) を払います。利息はかかりませんが、そのお金を別の使い道（ほかの設備・運転資金）に使えなくなります。その分を、割引率 @P.DiscountRatePercent.ToString("0.##", CultureInfo.InvariantCulture)% で見ています。</p>
+        }
+    </div>
+</div>
+
+@code {
+    private static string N(long v) => v.ToString("#,0", CultureInfo.InvariantCulture);
+}

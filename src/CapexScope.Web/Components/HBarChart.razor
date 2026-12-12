@@ -1,0 +1,43 @@
+@* 横の棒グラフ（順位を見せる。選んだものを色で目立たせ、中央値の線を引ける） *@
+@{
+    var vals = Items.Select(i => i.Value).Where(v => !double.IsNaN(v)).ToList();
+    if (Reference is { } rv) vals.Add(rv);
+    var scale = ChartScale.Nice(vals.DefaultIfEmpty(0).Min(), vals.DefaultIfEmpty(1).Max(), 5, IncludeZero);
+    double w = 640, label = 150, right = 70, rowH = 26, top = 6;
+    double h = top + rowH * Items.Count + 22;
+    double X(double v) => label + (v - scale.Min) / (scale.Max - scale.Min) * (w - label - right);
+}
+<svg class="chart" viewBox="0 0 @ChartScale.F(w) @ChartScale.F(h)" role="img" aria-label="@AriaLabel">
+    @foreach (var t in scale.Ticks())
+    {
+        <line class="grid-line" x1="@ChartScale.F(X(t))" x2="@ChartScale.F(X(t))" y1="@ChartScale.F(top)" y2="@ChartScale.F(h - 20)" />
+        <g><text x="@ChartScale.F(X(t))" y="@ChartScale.F(h - 6)" text-anchor="middle">@ChartScale.Compact(t)</text></g>
+    }
+    @for (int i = 0; i < Items.Count; i++)
+    {
+        var it = Items[i];
+        double y = top + rowH * i;
+        double x0 = X(Math.Max(scale.Min, Math.Min(0, scale.Max))), x1 = double.IsNaN(it.Value) ? x0 : X(it.Value);
+        <g>
+            <text x="@ChartScale.F(label - 8)" y="@ChartScale.F(y + rowH / 2 + 4)" text-anchor="end" style="@(it.Highlight ? "fill:var(--text);font-weight:700" : "")">@it.Label</text>
+            <rect x="@ChartScale.F(Math.Min(x0, x1))" y="@ChartScale.F(y + 5)" width="@ChartScale.F(Math.Max(1, Math.Abs(x1 - x0)))" height="@ChartScale.F(rowH - 10)" rx="3" fill="@(it.Highlight ? "var(--accent)" : "var(--c6)")" opacity="@(it.Highlight ? "1" : "0.45")" />
+            <text x="@ChartScale.F(Math.Max(x0, x1) + 6)" y="@ChartScale.F(y + rowH / 2 + 4)" class="value-label">@(Format?.Invoke(it.Value) ?? ChartScale.Compact(it.Value))</text>
+        </g>
+    }
+    @if (Reference is { } r)
+    {
+        <line x1="@ChartScale.F(X(r))" x2="@ChartScale.F(X(r))" y1="@ChartScale.F(top)" y2="@ChartScale.F(h - 20)" stroke="var(--neg)" stroke-width="1.4" stroke-dasharray="5 4" />
+        <g><text x="@ChartScale.F(X(r) + 4)" y="@ChartScale.F(top + 10)" style="fill:var(--neg)">@ReferenceLabel</text></g>
+    }
+</svg>
+
+@code {
+    public sealed record Item(string Label, double Value, bool Highlight);
+
+    [Parameter, EditorRequired] public IReadOnlyList<Item> Items { get; set; } = [];
+    [Parameter] public double? Reference { get; set; }
+    [Parameter] public string? ReferenceLabel { get; set; }
+    [Parameter] public bool IncludeZero { get; set; } = true;
+    [Parameter] public Func<double, string>? Format { get; set; }
+    [Parameter] public string AriaLabel { get; set; } = "棒グラフ";
+}

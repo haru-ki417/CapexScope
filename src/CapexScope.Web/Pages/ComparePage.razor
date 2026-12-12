@@ -1,0 +1,40 @@
+@inherits StateComponent
+
+@{
+    var list = S.Plans.Select((p, i) => (p, i, m: Evaluation.Evaluate(p), be: Evaluation.BreakEvenCases(p))).ToList();
+}
+<div class="page-head">
+    <div>
+        <h1>計画の比較</h1>
+        <p class="lead">保存しているすべての計画を、同じ物差しで並べます。限られた予算でどれを優先するかの材料になります。</p>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>計画</th><th class="num">取得価額</th><th class="num">NPV</th><th class="num">IRR</th><th class="num">回収期間</th><th class="num">NPV ÷ 投資額</th><th class="num">損益分岐の件数</th></tr></thead>
+            <tbody>
+                @foreach (var (p, i, m, be) in list.OrderByDescending(x => x.m.Npv / Math.Max(1, x.p.AcquisitionCost)))
+                {
+                    var idx = i;
+                    <tr class="clickable @(idx == S.Index ? "sub" : "")" @onclick="() => { S.Select(idx); S.Go(Page.Results); }">
+                        <td><b>@p.Name</b><div class="small muted">@p.Facility ・ @p.Financing.Label()</div></td>
+                        <td class="num">@Yen(p.AcquisitionCost)</td>
+                        <td class="num @(m.Npv >= 0 ? "pos" : "neg")">@SignedYen(m.Npv)</td>
+                        <td class="num">@Pct(m.Irr)</td>
+                        <td class="num">@(double.IsNaN(m.Payback) ? "—" : m.Payback.ToString("0.0", CultureInfo.InvariantCulture) + " 年")</td>
+                        <td class="num">@((m.Npv / Math.Max(1, p.AcquisitionCost)).ToString("0.00", CultureInfo.InvariantCulture))</td>
+                        <td class="num">@(double.IsNaN(be) ? "—" : $"{be:0.0} / {p.CasesPerDay:0.#}")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="small muted" style="margin-top:8px">「NPV ÷ 投資額」（収益性指数 − 1）の大きい順。予算に限りがあるときは、投資額 1 円あたりの価値が大きいものから選ぶのが基本です。</p>
+</div>
+
+<div class="card">
+    <div class="card-head"><h2>NPV</h2></div>
+    <HBarChart Items="@list.Select(x => new HBarChart.Item(x.p.Name, x.m.Npv, x.i == S.Index)).ToList()" Format="v => SignedYen(v)" />
+</div>

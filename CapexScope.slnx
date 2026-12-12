@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CapexScope.Core/CapexScope.Core.csproj" />
+    <Project Path="src/CapexScope.Web/CapexScope.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CapexScope.Tests/CapexScope.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,65 @@
+@inherits StateComponent
+
+@{
+    var cls = AssetClasses.Get(P.AssetClassId);
+    var sl = Depreciation.Schedule(P.AcquisitionCost, 0, P.UsefulLife, DepreciationMethod.StraightLine);
+    var db = Depreciation.SupportsDeclining(P.UsefulLife) && !cls.Intangible ? Depreciation.Schedule(P.AcquisitionCost, 0, P.UsefulLife, DepreciationMethod.DecliningBalance200) : [];
+    int n = Math.Max(sl.Count, db.Count);
+    var labels = Enumerable.Range(1, n).Select(i => $"{i}年目").ToList();
+    double t = P.TaxRatePercent / 100, r = P.DiscountRatePercent / 100;
+    double Shield(IReadOnlyList<ScheduleRow> s) => s.Sum(x => x.Amount * t / Math.Pow(1 + r, x.Year));
+}
+<div class="page-head">
+    <div>
+        <h1>減価償却</h1>
+        <p class="lead">取得価額 @Yen(P.AcquisitionCost) を、@cls.Name の法定耐用年数 @P.UsefulLife 年で費用にしていきます。</p>
+    </div>
+</div>
+
+<div class="grid side">
+    <div class="card">
+        <div class="card-head"><h2>定額法と 200% 定率法</h2></div>
+        <BarChart Labels="labels" Format="v => Yen(v)"
+                  Series="@([new ChartSeries("定額法", "var(--c1)", Enumerable.Range(0, n).Select(i => i < sl.Count ? (double)sl[i].Amount : 0).ToList()), .. (db.Count > 0 ? new[] { new ChartSeries("200% 定率法", "var(--c2)", Enumerable.Range(0, n).Select(i => i < db.Count ? (double)db[i].Amount : 0).ToList()) } : [])])" />
+        <div class="table-wrap" style="margin-top:12px">
+            <table class="table compact">
+                <thead><tr><th>年</th><th class="num">定額法</th><th class="num">期末の帳簿価額</th>@if (db.Count > 0) { <th class="num">200% 定率法</th><th class="num">期末の帳簿価額</th> }</tr></thead>
+                <tbody>
+                    @for (int i = 0; i < n; i++)
+                    {
+                        <tr>
+                            <td>@(i + 1)</td>
+                            <td class="num">@(i < sl.Count ? N(sl[i].Amount) : "")</td><td class="num muted">@(i < sl.Count ? N(sl[i].ClosingBookValue) : "")</td>
+                            @if (db.Count > 0) { <td class="num">@(i < db.Count ? N(db[i].Amount) : "")</td><td class="num muted">@(i < db.Count ? N(db[i].ClosingBookValue) : "")</td> }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="stack">
+        <div class="card">
+            <div class="card-head"><h3>税が減る効果（タックスシールド）</h3></div>
+            <p class="small">減価償却費は、お金は出ていかないのに費用になるので、そのぶん税（税率 @P.TaxRatePercent.ToString("0.#", CultureInfo.InvariantCulture)%）が減ります。今の価値に直すと:</p>
+            <table class="table compact">
+                <tr><td>定額法</td><td class="num">@Yen(Shield(sl))</td></tr>
+                @if (db.Count > 0) { <tr><td>200% 定率法</td><td class="num strong">@Yen(Shield(db))</td></tr> }
+            </table>
+            <p class="small muted" style="margin-top:6px">合計の償却額は同じでも、定率法は早く税が減るので、今の価値で見ると有利です。@(P.TaxRatePercent == 0 ? "税がかからないので、この計画では差はありません。" : "")</p>
+        </div>
+        <details class="explain" open>
+            <summary>計算のしかた</summary>
+            <p><b>定額法</b>: 取得価額 × 償却率（1 ÷ 耐用年数 の小数第 3 位未満を切り上げ。6 年なら 0.167）。最後に 1 円（備忘価額）を残します。</p>
+            @if (db.Count > 0)
+            {
+                var row = Depreciation.Table200[P.UsefulLife];
+                <p><b>200% 定率法</b>: 期首の帳簿価額 × 償却率 @row.Rate.ToString("0.000", CultureInfo.InvariantCulture)。その額が「取得価額 × 保証率 @row.GuaranteeRate.ToString("0.00000", CultureInfo.InvariantCulture)」（償却保証額）を下回った年からは、その年の期首の帳簿価額 × 改定償却率 @row.RevisedRate.ToString("0.000", CultureInfo.InvariantCulture) を毎年同じ額で償却します（国税庁の償却率表の値）。</p>
+            }
+            <p>法人は届出をしなければ定率法、自治体の病院（地方公営企業）は定額法です。ソフトウェアは定額法だけです。</p>
+        </details>
+    </div>
+</div>
+
+@code {
+    private static string N(long v) => v.ToString("#,0", CultureInfo.InvariantCulture);
+}

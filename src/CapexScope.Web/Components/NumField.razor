@@ -1,0 +1,35 @@
+@* 数を入れる欄（「1,200」「１２００」も読む）。単位と説明を添える *@
+<label class="field">
+    <span>@Label</span>
+    <div class="input-unit">
+        <input class="input num @(_invalid ? "invalid" : "")" inputmode="decimal" value="@Text" @onchange="OnChange" aria-label="@Label" />
+        <em>@Unit</em>
+    </div>
+    @if (Hint is not null) { <small class="muted">@Hint</small> }
+</label>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public double Value { get; set; }
+    [Parameter] public EventCallback<double> ValueChanged { get; set; }
+    [Parameter] public string Unit { get; set; } = "";
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public string Format { get; set; } = "#,0.##";
+    [Parameter] public double Min { get; set; } = double.MinValue;
+    [Parameter] public double Max { get; set; } = double.MaxValue;
+
+    private bool _invalid;
+
+    private string Text => Value.ToString(Format, CultureInfo.InvariantCulture);
+
+    private async Task OnChange(ChangeEventArgs e)
+    {
+        var t = (e.Value?.ToString() ?? "").Normalize(System.Text.NormalizationForm.FormKC).Replace(",", "", StringComparison.Ordinal).Replace("円", "", StringComparison.Ordinal).Trim();
+        if (double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && v >= Min && v <= Max)
+        {
+            _invalid = false;
+            await ValueChanged.InvokeAsync(v);
+        }
+        else _invalid = true;
+    }
+}

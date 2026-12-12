@@ -1,0 +1,69 @@
+@inherits StateComponent
+
+@{
+    var m = Evaluation.Evaluate(P);
+    var (title, tone) = Verdict.Headline(m);
+    double be = Evaluation.BreakEvenCases(P);
+    var rows = Projection.Build(P);
+    var labels = rows.Select(r => r.Year == 0 ? "導入" : $"{r.Year}年目").ToList();
+    var years = rows.Skip(1).ToList();
+    var yLabels = years.Select(r => $"{r.Year}年目").ToList();
+}
+
+<div class="page-head">
+    <div>
+        <h1>@P.Name</h1>
+        <p class="lead">@P.Facility ・ @P.EquipmentName ・ 取得価額 @Yen(P.AcquisitionCost) ・ @P.Financing.Label() ・ @P.Years 年</p>
+    </div>
+    <div class="actions">
+        <button class="btn" @onclick="() => S.Go(Page.Inputs)"><Icon Name="edit" />前提を変える</button>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(P.Note))
+{
+    <div class="notice" style="margin-bottom:16px"><Icon Name="info" /><div>@P.Note</div></div>
+}
+
+<div class="card verdict-card verdict-@tone" style="margin-bottom:16px">
+    <div class="verdict @tone big"><Icon Name="@(tone == "pos" ? "check" : "alert")" /> @title</div>
+    <ul class="points">
+        @foreach (var pt in Verdict.Points(P, m, be))
+        {
+            <li class="@(pt.Good ? "good" : "bad")">@pt.Text</li>
+        }
+    </ul>
+    <p class="small muted">お金の面の判断です。地域で必要な医療か、医師・技師が確保できるか、建物に置けるかなども合わせて決めます。</p>
+</div>
+
+<div class="grid four" style="margin-bottom:16px">
+    <div class="card kpi"><div class="kpi-label">NPV（正味現在価値）</div><div class="kpi-value @(m.Npv >= 0 ? "pos" : "neg")">@SignedYen(m.Npv)</div><div class="kpi-sub">割引率 @P.DiscountRatePercent.ToString("0.##", CultureInfo.InvariantCulture)%</div></div>
+    <div class="card kpi"><div class="kpi-label">IRR（内部収益率）@(P.Financing == FinancingKind.Loan ? "・自己資金に対して" : "")</div><div class="kpi-value">@Pct(m.Irr)</div><div class="kpi-sub">@(double.IsNaN(m.Irr) ? "最初の支出がないので出しません" : "この投資の利回り")</div></div>
+    <div class="card kpi"><div class="kpi-label">回収期間</div><div class="kpi-value" style="font-size:20px">@(double.IsNaN(m.Payback) ? "—" : YearsText(m.Payback))</div><div class="kpi-sub">割り引くと @(double.IsNaN(m.DiscountedPayback) ? "—" : YearsText(m.DiscountedPayback))</div></div>
+    <div class="card kpi"><div class="kpi-label">損益分岐の件数</div><div class="kpi-value">@(double.IsNaN(be) ? "—" : $"{be:0.0}")<span class="small muted"> 件/日</span></div><div class="kpi-sub">予定 @P.CasesPerDay.ToString("0.#", CultureInfo.InvariantCulture) 件/日</div></div>
+</div>
+
+<div class="grid two">
+    <div class="card">
+        <div class="card-head"><h2>手元に残るお金の累計</h2></div>
+        <BarChart Labels="labels" Series="@([new ChartSeries("その年", "var(--c1)", rows.Select(r => (double)r.CashFlow).ToList())])" Height="200" Format="v => Yen(v)" ShowLegend="false" AriaLabel="年ごとのお金" />
+        <LineChart Labels="labels" Series="@([new ChartSeries("累計", "var(--accent)", rows.Select(r => (double)r.Cumulative).ToList())])" Height="170" Format="v => Yen(v)" ShowLegend="false" AriaLabel="累計" />
+        <p class="small muted">上が年ごと、下が累計。導入の年は機器の代金が出ていき、そのあと毎年の利益（と減価償却で減った税）が戻ってきます。</p>
+    </div>
+    <div class="card">
+        <div class="card-head"><h2>年ごとの収益と費用</h2></div>
+        <BarChart Labels="yLabels" Stacked="true" Height="200" Format="v => Yen(v)"
+                  Series="@([new ChartSeries("材料・委託", "var(--c2)", years.Select(r => (double)r.Material).ToList()), new ChartSeries("保守", "var(--c4)", years.Select(r => (double)r.Maintenance).ToList()), new ChartSeries("人件費", "var(--c1)", years.Select(r => (double)r.Staff).ToList()), new ChartSeries("電気など", "var(--c6)", years.Select(r => (double)(r.Utility + r.OtherFixed)).ToList()), new ChartSeries("減価償却・リース", "var(--c5)", years.Select(r => (double)(r.Depreciation + r.LeasePayment)).ToList())])" />
+        <LineChart Labels="yLabels" Height="150" Format="v => Yen(v)" Series="@([new ChartSeries("収益", "var(--pos)", years.Select(r => (double)(r.Revenue + r.AvoidedCost)).ToList()), new ChartSeries("税引前の利益", "var(--text)", years.Select(r => (double)r.PretaxProfit).ToList(), true)])" />
+        <p class="small muted">定率法では初めの年の減価償却費が大きいので、初めは会計上の利益が小さく、お金は残っても赤字に見えることがあります。</p>
+    </div>
+</div>
+
+<details class="explain" style="margin-top:16px">
+    <summary>NPV・IRR・回収期間とは</summary>
+    <p><b>NPV（正味現在価値）</b>: 将来もらえるお金は、今もらうお金より価値が低い（ほかに使えば利回りが得られるから）。そこで、毎年のお金を割引率で今の価値に直して足し、最初に出したお金を引いたもの。0 以上なら、割引率以上の利回りがある投資です。</p>
+    <p class="formula">NPV ＝ Σ（t 年目のお金 ÷（1 ＋ 割引率）^t）</p>
+    <p><b>IRR（内部収益率）</b>: NPV がちょうど 0 になる割引率。この投資の利回りで、割引率（求める利回り）より高ければ合格です。</p>
+    <p><b>回収期間</b>: 最初に出したお金を、毎年の戻りで取り戻すまでの年数。分かりやすいが、それより後のもうけや、お金の時間の価値は見ていません。</p>
+    <p>税は、この投資で出た損益を、病院のほかの事業の利益と合わせて計算するとして、赤字の年は税が減るものとしています。減価償却費は現金が出ていかない費用ですが、税を減らすので、お金の流れに効きます（タックスシールド）。</p>
+</details>

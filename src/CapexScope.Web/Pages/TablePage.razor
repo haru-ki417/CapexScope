@@ -1,0 +1,76 @@
+@inherits StateComponent
+
+@{ var rows = Projection.Build(P); }
+<div class="page-head">
+    <div>
+        <h1>年ごとの見込み</h1>
+        <p class="lead">@P.Financing.Label() で、@P.Years 年使う計画。単位は円。</p>
+    </div>
+    <div class="actions"><button class="btn" @onclick="Csv"><Icon Name="download" />CSV</button></div>
+</div>
+
+<div class="card">
+    <div class="table-wrap">
+        <table class="table compact projection">
+            <thead><tr><th></th>@foreach (var r in rows) { <th class="num">@(r.Year == 0 ? "導入" : $"{r.Year}年目")</th> }<th class="num">合計</th></tr></thead>
+            <tbody>
+                @Row("件数", r => (long)Math.Round(r.Cases), false)
+                @Row("収益", r => r.Revenue)
+                @Row("なくなる費用", r => r.AvoidedCost)
+                @Row("材料費・委託費", r => -r.Material)
+                @Row("保守料", r => -r.Maintenance)
+                @Row("人件費", r => -r.Staff)
+                @Row("電気代・その他", r => -(r.Utility + r.OtherFixed))
+                @Row("償却前の利益", r => r.Ebitda, true, "sub")
+                @Row("減価償却費", r => -r.Depreciation)
+                @Row("リース料", r => -r.LeasePayment)
+                @Row("支払利息", r => -r.Interest)
+                @Row("売却・除却の損益", r => r.DisposalGainLoss)
+                @Row("税引前の利益", r => r.PretaxProfit, true, "sub")
+                @Row("税", r => -r.Tax)
+                @Row("税引後の利益", r => r.NetIncome, true, "total")
+                @Row("（足し戻す）減価償却費", r => r.Depreciation)
+                @Row("機器の購入・売却・撤去（お金）", r => 0, true, "", true)
+                @Row("借入・返済（元金）", r => r.LoanFlow)
+                @Row("手元に残るお金", r => r.CashFlow, true, "total")
+                @Row("累計", r => r.Cumulative, false, "sub")
+            </tbody>
+        </table>
+    </div>
+    <p class="small muted" style="margin-top:10px">手元に残るお金 ＝ 税引後の利益 ＋ 減価償却費（お金の出ない費用）＋ 機器の出入り ＋ 借入の出入り。最後の年の「売却・除却の損益」は、売却額から帳簿価額と撤去費を引いたものです（帳簿価額の分はお金が出ていかないので、お金の行では足し戻しています）。</p>
+</div>
+
+@code {
+    private RenderFragment Row(string label, Func<YearRow, long> f, bool total = true, string cls = "", bool investment = false) => builder =>
+    {
+        var rows = Projection.Build(P);
+        builder.OpenElement(0, "tr");
+        builder.AddAttribute(1, "class", cls);
+        builder.OpenElement(2, "td");
+        builder.AddAttribute(3, "class", "nowrap");
+        builder.AddContent(4, label);
+        builder.CloseElement();
+        int seq = 10;
+        foreach (var r in rows)
+        {
+            long v = investment ? CashInvestment(r) : f(r);
+            builder.OpenElement(seq++, "td");
+            builder.AddAttribute(seq++, "class", "num" + (v < 0 ? " neg" : ""));
+            builder.AddContent(seq++, v == 0 ? "" : Num(v));
+            builder.CloseElement();
+        }
+        long sum = rows.Sum(r => investment ? CashInvestment(r) : f(r));
+        builder.OpenElement(seq++, "td");
+        builder.AddAttribute(seq++, "class", "num strong");
+        builder.AddContent(seq++, total ? Num(sum) : "");
+        builder.CloseElement();
+        builder.CloseElement();
+    };
+
+    /// <summary>機器のお金の出入り（購入・売却・撤去）。除却損のうち帳簿価額の分はお金ではないので、ここで調整する</summary>
+    private long CashInvestment(YearRow r) => r.InvestmentFlow - (r.Year == P.Years ? r.DisposalGainLoss : 0);
+
+    private static string Num(long v) => (v < 0 ? "△" : "") + Math.Abs(v).ToString("#,0", CultureInfo.InvariantCulture);
+
+    private async Task Csv() => await Io.DownloadAsync($"{P.Name}_年ごとの見込み.csv", "text/csv", ProjectionCsv.Create(P));
+}

@@ -1,0 +1,49 @@
+/* CapexScope の部品（共通の見た目は base.css）。色は投資のだいだい */
+:root { --accent: #c4620e; --accent-soft: rgba(196, 98, 14, .1); }
+@media (prefers-color-scheme: dark) { :root { --accent: #f0954a; --accent-soft: rgba(240, 149, 74, .14); --accent-ink: #2a1300; } }
+
+.picker-bar { display: flex; gap: 8px; align-items: center; border-left: 1px solid var(--line); }
+.picker-bar .input { width: auto; max-width: 420px; }
+.mobile-picker { display: none; }
+.nav-note { margin: 22px 8px 0; padding-top: 12px; border-top: 1px solid var(--line); }
+
+.inputs-layout { align-items: start; }
+.summary-col { position: sticky; top: 76px; }
+.summary .verdict { margin-bottom: 12px; }
+.summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-bottom: 10px; }
+.summary-grid > div { display: flex; flex-direction: column; }
+.summary-grid b { font-size: 17px; }
+
+.verdict { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
+.verdict.big { font-size: 19px; margin-bottom: 8px; }
+.verdict.pos { color: var(--pos); }
+.verdict.neg { color: var(--neg); }
+.verdict-card.verdict-pos { border-left: 4px solid var(--pos); }
+.verdict-card.verdict-neg { border-left: 4px solid var(--neg); }
+.points { margin: 0 0 8px; padding-left: 0; list-style: none; }
+.points li { padding: 5px 0 5px 24px; position: relative; font-size: 13.5px; border-bottom: 1px dashed var(--line); }
+.points li::before { position: absolute; left: 2px; top: 5px; font-weight: 700; }
+.points li.good::before { content: "✓"; color: var(--pos); }
+.points li.bad::before { content: "!"; color: var(--neg); left: 6px; }
+
+.fin-card { text-align: left; border: 1px solid var(--line); cursor: pointer; font: inherit; color: inherit; }
+.fin-card.selected { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.sliders { display: flex; flex-direction: column; gap: 14px; }
+.slider-head { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; font-weight: 600; }
+
+.projection td, .projection th { font-size: 12.5px; }
+.projection td:first-child { position: sticky; left: 0; background: var(--panel); z-index: 1; }
+
+.entry-preview { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: var(--raised); }
+.entry-preview-body { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 6px; font-size: 13.5px; }
+.entry-preview-body > div:first-child { border-right: 1px solid var(--line); padding-right: 20px; }
+
+@media (max-width: 860px) {
+  .picker-bar { display: none; }
+  .mobile-picker { display: flex; position: sticky; top: 56px; z-index: 25; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); grid-area: picker; }
+  .shell { grid-template-rows: 56px auto minmax(0, 1fr); grid-template-areas: "top" "picker" "main"; }
+  .summary-col { position: static; }
+  .entry-preview-body { grid-template-columns: 1fr; }
+  .entry-preview-body > div:first-child { border-right: 0; padding-right: 0; }
+}

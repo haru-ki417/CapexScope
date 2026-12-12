@@ -1,0 +1,74 @@
+@inherits StateComponent
+
+@{
+    var sens = Sensitivity.Run(P);
+    var mc = MonteCarlo.Run(P, S.Uncertainty);
+    var hist = mc.Histogram(28);
+    var u = S.Uncertainty;
+}
+<div class="page-head">
+    <div>
+        <h1>感度・リスク</h1>
+        <p class="lead">見込みが外れたら、NPV はどれだけ変わるか。1 つずつ動かす感度分析と、いっせいに揺らすモンテカルロ・シミュレーション。</p>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+    <div class="card-head"><h2>どの前提が効くか（感度分析）</h2><span class="muted small">それぞれを動かしたときの NPV の変化</span></div>
+    <Tornado Items="@sens.Select(s => new Tornado.Item(s.Name, s.Low, s.High)).ToList()" Format="v => SignedYen(v)" />
+    <p class="small muted">濃い棒が良いほうへ、薄い棒が悪いほうへ動かしたとき。上にある前提ほど、見積もりを慎重にすべきものです。</p>
+</div>
+
+<div class="grid side">
+    <div class="card">
+        <div class="card-head"><h2>モンテカルロ・シミュレーション</h2><span class="muted small">@u.Trials.ToString("#,0", CultureInfo.InvariantCulture) 回</span></div>
+        <div class="grid three" style="margin-bottom:12px">
+            <div class="kpi"><div class="kpi-label">元が取れる確率</div><div class="kpi-value @(mc.ProbabilityPositive >= 0.8 ? "pos" : mc.ProbabilityPositive < 0.5 ? "neg" : "warn")">@((mc.ProbabilityPositive * 100).ToString("0", CultureInfo.InvariantCulture))%</div><div class="kpi-sub">NPV が 0 以上になった割合</div></div>
+            <div class="kpi"><div class="kpi-label">悪いほう 5%</div><div class="kpi-value" style="font-size:18px">@SignedYen(mc.P5)</div><div class="kpi-sub">20 回に 1 回はこれより悪い</div></div>
+            <div class="kpi"><div class="kpi-label">中央値</div><div class="kpi-value" style="font-size:18px">@SignedYen(mc.P50)</div><div class="kpi-sub">良いほう 5%: @SignedYen(mc.P95)</div></div>
+        </div>
+        @{
+            int maxCount = Math.Max(1, hist.Max(h => h.Count));
+            double w = 640, hgt = 190, left = 8, bottom = hgt - 26;
+            double bw = (w - 2 * left) / hist.Count;
+            double min = hist[0].From, max = hist[^1].To;
+            double X(double v) => left + (v - min) / (max - min) * (w - 2 * left);
+        }
+        <svg class="chart" viewBox="0 0 @ChartScale.F(w) @ChartScale.F(hgt)" role="img" aria-label="NPV の分布">
+            @for (int i = 0; i < hist.Count; i++)
+            {
+                var b = hist[i];
+                double hh = (bottom - 10) * b.Count / maxCount;
+                <rect x="@ChartScale.F(left + bw * i + 1)" y="@ChartScale.F(bottom - hh)" width="@ChartScale.F(bw - 2)" height="@ChartScale.F(hh)" rx="2" fill="@(b.To <= 0 ? "var(--neg)" : b.From >= 0 ? "var(--pos)" : "var(--warn)")" opacity=".8"><title>@SignedYen(b.From)〜@SignedYen(b.To): @b.Count 回</title></rect>
+            }
+            <line class="axis" x1="@ChartScale.F(left)" x2="@ChartScale.F(w - left)" y1="@ChartScale.F(bottom)" y2="@ChartScale.F(bottom)" />
+            @if (min < 0 && max > 0)
+            {
+                <line x1="@ChartScale.F(X(0))" x2="@ChartScale.F(X(0))" y1="6" y2="@ChartScale.F(bottom)" stroke="var(--text)" stroke-dasharray="4 3" />
+                <g><text x="@ChartScale.F(X(0) + 4)" y="16">NPV 0</text></g>
+            }
+            <g><text x="@ChartScale.F(left)" y="@ChartScale.F(hgt - 6)">@ChartScale.Compact(min)</text></g>
+            <g><text x="@ChartScale.F(w - left)" y="@ChartScale.F(hgt - 6)" text-anchor="end">@ChartScale.Compact(max)</text></g>
+        </svg>
+        <p class="small muted">赤は元が取れなかった回、緑は取れた回。件数は三角分布（いちばん悪い・予定・いちばん良い）、そのほかは幅の中で一様に揺らしています。</p>
+    </div>
+    <div class="card">
+        <div class="card-head"><h3>揺らす幅</h3></div>
+        <div class="sliders">
+            <Slider ShowSign="false" Label="件数のいちばん悪い場合" Unit="%" Min="30" Max="100" Step="5" Value="u.CasesLowPercent" ValueChanged="v => Set(u with { CasesLowPercent = v })" Note="予定の件数に対して" />
+            <Slider ShowSign="false" Label="件数のいちばん良い場合" Unit="%" Min="100" Max="160" Step="5" Value="u.CasesHighPercent" ValueChanged="v => Set(u with { CasesHighPercent = v })" />
+            <Slider ShowSign="false" Label="点数（改定・加算）" Unit="±%" Min="0" Max="20" Step="1" Value="u.PointsSpreadPercent" ValueChanged="v => Set(u with { PointsSpreadPercent = v })" />
+            <Slider ShowSign="false" Label="保守料・人件費" Unit="±%" Min="0" Max="40" Step="1" Value="u.CostSpreadPercent" ValueChanged="v => Set(u with { CostSpreadPercent = v })" />
+            <Slider ShowSign="false" Label="1 年目の立ち上がり" Unit="±pt" Min="0" Max="40" Step="1" Value="u.RampSpreadPoints" ValueChanged="v => Set(u with { RampSpreadPoints = v })" />
+        </div>
+        <p class="small muted" style="margin-top:10px">乱数の種を決めているので、同じ前提なら毎回同じ結果になります。</p>
+    </div>
+</div>
+
+@code {
+    private void Set(Uncertainty u)
+    {
+        S.Uncertainty = u;
+        S.Notify();
+    }
+}

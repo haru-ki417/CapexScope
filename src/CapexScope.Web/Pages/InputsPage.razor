@@ -1,0 +1,138 @@
+@inherits StateComponent
+
+<div class="page-head">
+    <div>
+        <h1>前提の入力</h1>
+        <p class="lead">金額は税抜き。入れるたびに、右の結果がすぐ変わります。</p>
+    </div>
+</div>
+
+<div class="grid side inputs-layout">
+    <div class="stack">
+        <div class="card">
+            <div class="card-head"><h2>計画</h2></div>
+            <div class="field-row">
+                <label class="field"><span>計画の名前</span><input class="input" value="@P.Name" @onchange="e => Set(p => p with { Name = Text(e, 60) })" maxlength="60" /></label>
+                <label class="field"><span>施設</span><input class="input" value="@P.Facility" @onchange="e => Set(p => p with { Facility = Text(e, 60) })" maxlength="60" /></label>
+            </div>
+            <label class="field" style="margin-top:10px"><span>目的・メモ</span><textarea class="input" rows="3" @onchange="e => Set(p => p with { Note = Text(e, 300) })" maxlength="300">@P.Note</textarea></label>
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h2><Icon Name="hospital" /> 機器</h2></div>
+            <div class="field-row">
+                <label class="field"><span>機器の名前</span><input class="input" value="@P.EquipmentName" @onchange="e => Set(p => p with { EquipmentName = Text(e, 40) })" maxlength="40" /></label>
+                <label class="field" style="grid-column: span 2"><span>資産の種類（法定耐用年数）</span>
+                    <select class="input" value="@P.AssetClassId" @onchange="OnClass">
+                        @foreach (var c in AssetClasses.All) { <option value="@c.Id">@c.Name（@c.UsefulLife 年）</option> }
+                    </select>
+                    <small class="muted">例: @AssetClasses.Get(P.AssetClassId).Examples</small>
+                </label>
+            </div>
+            <div class="field-row" style="margin-top:10px">
+                <NumField Label="本体の価格" Unit="円" Value="P.Price" ValueChanged="v => Set(p => p with { Price = (long)v })" Min="0" />
+                <NumField Label="据付・付帯工事" Unit="円" Value="P.Installation" ValueChanged="v => Set(p => p with { Installation = (long)v })" Min="0" Hint="取得価額に含めて償却する" />
+                <NumField Label="耐用年数" Unit="年" Value="P.UsefulLife" ValueChanged="v => Set(p => p with { UsefulLife = (int)v })" Min="2" Max="50" />
+                <label class="field"><span>償却の方法</span>
+                    <select class="input" value="@P.Method" @onchange="e => Set(p => p with { Method = Enum.Parse<DepreciationMethod>(e.Value!.ToString()!) })" disabled="@AssetClasses.Get(P.AssetClassId).Intangible">
+                        <option value="@DepreciationMethod.DecliningBalance200">200% 定率法（法人の原則）</option>
+                        <option value="@DepreciationMethod.StraightLine">定額法（公立病院・届出をしたとき）</option>
+                    </select>
+                </label>
+            </div>
+            <div class="field-row" style="margin-top:10px">
+                <NumField Label="使う年数（評価の期間）" Unit="年" Value="P.Years" ValueChanged="v => Set(p => p with { Years = (int)v })" Min="1" Max="20" />
+                <NumField Label="使い終わったときの売却額" Unit="円" Value="P.SalvageValue" ValueChanged="v => Set(p => p with { SalvageValue = (long)v })" Min="0" />
+                <NumField Label="撤去の費用" Unit="円" Value="P.RemovalCost" ValueChanged="v => Set(p => p with { RemovalCost = (long)v })" Min="0" />
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h2><Icon Name="chart" /> 収益</h2></div>
+            <div class="field-row">
+                <NumField Label="1 日の件数" Unit="件" Value="P.CasesPerDay" ValueChanged="v => Set(p => p with { CasesPerDay = v })" Min="0" Max="1000" Format="#,0.#" />
+                <NumField Label="1 年の稼働日数" Unit="日" Value="P.OperatingDays" ValueChanged="v => Set(p => p with { OperatingDays = (int)v })" Min="1" Max="366" />
+                <NumField Label="1 件の診療報酬" Unit="点" Value="P.PointsPerCase" ValueChanged="v => Set(p => p with { PointsPerCase = v })" Min="0" Hint="撮影料・加算など、この機器で増える分" />
+                <NumField Label="1 点の単価" Unit="円" Value="P.YenPerPoint" ValueChanged="v => Set(p => p with { YenPerPoint = v })" Min="0" Hint="保険診療は 10 円" />
+            </div>
+            <div class="field-row" style="margin-top:10px">
+                <NumField Label="1 年目の立ち上がり" Unit="%" Value="P.FirstYearRampPercent" ValueChanged="v => Set(p => p with { FirstYearRampPercent = v })" Min="0" Max="100" Hint="件数が予定の何 % か" />
+                <NumField Label="2 年目からの件数の伸び" Unit="%/年" Value="P.CaseGrowthPercent" ValueChanged="v => Set(p => p with { CaseGrowthPercent = v })" Min="-50" Max="50" />
+                <NumField Label="入金される割合" Unit="%" Value="P.CollectionPercent" ValueChanged="v => Set(p => p with { CollectionPercent = v })" Min="0" Max="100" Hint="審査の減額などを除く" />
+                <NumField Label="なくなる費用（年）" Unit="円" Value="P.AvoidedCostPerYear" ValueChanged="v => Set(p => p with { AvoidedCostPerYear = (long)v })" Min="0" Hint="外部委託・紹介の費用など" />
+            </div>
+            <p class="small muted" style="margin-top:8px">1 年の収益（2 年目）: 約 <b>@Yen(P.CasesPerDay * P.OperatingDays * P.PointsPerCase * P.YenPerPoint * P.CollectionPercent / 100)</b>（@P.CasesPerDay.ToString("0.#", CultureInfo.InvariantCulture) 件 × @P.OperatingDays 日 × @P.PointsPerCase.ToString("#,0", CultureInfo.InvariantCulture) 点 × @P.YenPerPoint 円）</p>
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h2><Icon Name="calc" /> 費用</h2></div>
+            <div class="field-row">
+                <NumField Label="保守料（年）" Unit="円" Value="P.MaintenancePerYear" ValueChanged="v => Set(p => p with { MaintenancePerYear = (long)v })" Min="0" />
+                <NumField Label="保証期間（保守料なし）" Unit="年" Value="P.WarrantyYears" ValueChanged="v => Set(p => p with { WarrantyYears = (int)v })" Min="0" Max="10" />
+                <NumField Label="1 件の材料費・委託費" Unit="円" Value="P.MaterialPerCase" ValueChanged="v => Set(p => p with { MaterialPerCase = (long)v })" Min="0" Hint="造影剤・消耗品・読影の委託など" />
+                <NumField Label="増やす人の人件費（年）" Unit="円" Value="P.StaffCostPerYear" ValueChanged="v => Set(p => p with { StaffCostPerYear = (long)v })" Min="0" />
+            </div>
+            <div class="field-row" style="margin-top:10px">
+                <NumField Label="電気代など（年）" Unit="円" Value="P.UtilityPerYear" ValueChanged="v => Set(p => p with { UtilityPerYear = (long)v })" Min="0" />
+                <NumField Label="その他の固定費（年）" Unit="円" Value="P.OtherFixedPerYear" ValueChanged="v => Set(p => p with { OtherFixedPerYear = (long)v })" Min="0" />
+                <NumField Label="費用の値上がり" Unit="%/年" Value="P.CostInflationPercent" ValueChanged="v => Set(p => p with { CostInflationPercent = v })" Min="-10" Max="30" />
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h2><Icon Name="coins" /> 資金と税・評価</h2></div>
+            <div class="segments" style="margin-bottom:12px">
+                @foreach (var k in Enum.GetValues<FinancingKind>())
+                {
+                    var kind = k;
+                    <button class="seg @(P.Financing == kind ? "on" : "")" @onclick="() => Set(p => p with { Financing = kind })">@kind.Label()</button>
+                }
+            </div>
+            @if (P.Financing == FinancingKind.Loan)
+            {
+                <div class="field-row">
+                    <NumField Label="借入の割合" Unit="%" Value="P.LoanPercent" ValueChanged="v => Set(p => p with { LoanPercent = v })" Min="0" Max="100" />
+                    <NumField Label="金利" Unit="%/年" Value="P.LoanRatePercent" ValueChanged="v => Set(p => p with { LoanRatePercent = v })" Min="0" Max="20" Format="0.##" />
+                    <NumField Label="返す年数" Unit="年" Value="P.LoanYears" ValueChanged="v => Set(p => p with { LoanYears = (int)v })" Min="1" Max="30" />
+                    <label class="field"><span>返し方</span>
+                        <select class="input" value="@P.Repayment" @onchange="e => Set(p => p with { Repayment = Enum.Parse<RepaymentKind>(e.Value!.ToString()!) })">
+                            @foreach (var r in Enum.GetValues<RepaymentKind>()) { <option value="@r">@r.Label()</option> }
+                        </select>
+                    </label>
+                </div>
+            }
+            else if (P.Financing == FinancingKind.Lease)
+            {
+                <div class="field-row">
+                    <NumField Label="リース料率（月）" Unit="%" Value="P.LeaseMonthlyRatePercent" ValueChanged="v => Set(p => p with { LeaseMonthlyRatePercent = v })" Min="0" Max="10" Format="0.###" Hint="月のリース料 ÷ 取得価額" />
+                    <NumField Label="リース期間" Unit="年" Value="P.LeaseYears" ValueChanged="v => Set(p => p with { LeaseYears = (int)v })" Min="1" Max="15" />
+                </div>
+                <p class="small muted">月のリース料は @Yen(P.AcquisitionCost * P.LeaseMonthlyRatePercent / 100)。期間のあとも使うなら、再リース（年 1 か月分）とします。</p>
+            }
+            <div class="field-row" style="margin-top:10px">
+                <NumField Label="法人税等の税率" Unit="%" Value="P.TaxRatePercent" ValueChanged="v => Set(p => p with { TaxRatePercent = v })" Min="0" Max="60" Hint="税がかからない自治体の病院なら 0" />
+                <NumField Label="割引率" Unit="%/年" Value="P.DiscountRatePercent" ValueChanged="v => Set(p => p with { DiscountRatePercent = v })" Min="0" Max="30" Format="0.##" Hint="お金をほかに使ったら得られた利回り" />
+            </div>
+        </div>
+    </div>
+
+    <div class="summary-col">
+        <ResultSummary />
+    </div>
+</div>
+
+@code {
+    private Task Set(Func<Plan, Plan> f) => S.UpdateAsync(f);
+
+    private static string Text(ChangeEventArgs e, int max)
+    {
+        var s = (e.Value?.ToString() ?? "").Trim();
+        return s.Length > max ? s[..max] : s;
+    }
+
+    private Task OnClass(ChangeEventArgs e)
+    {
+        var c = AssetClasses.Get(e.Value!.ToString()!);
+        return Set(p => p with { AssetClassId = c.Id, UsefulLife = c.UsefulLife, Method = c.Intangible ? DepreciationMethod.StraightLine : p.Method });
+    }
+}

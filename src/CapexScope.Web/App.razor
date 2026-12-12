@@ -1,0 +1,226 @@
+@implements IDisposable
+@inject AppState S
+@inject BrowserIo Io
+
+<div class="shell">
+    <header class="topbar">
+        <a class="brand" href="" @onclick="() => S.Go(Page.Results)" @onclick:preventDefault="true">
+            <Logo Class="logo" />
+            <span>
+                <span class="brand-name">CapexScope</span>
+                <span class="brand-sub hide-sm"><br />医療機器の投資判断</span>
+            </span>
+        </a>
+        <div class="context picker-bar">
+            <select class="input" value="@S.Index" @onchange="e => S.Select(int.Parse(e.Value!.ToString()!, CultureInfo.InvariantCulture))" aria-label="投資計画">
+                @for (int i = 0; i < S.Plans.Count; i++) { <option value="@i">@S.Plans[i].Name</option> }
+            </select>
+        </div>
+        <div class="top-actions">
+            <div class="menu-host">
+                <button class="btn" @onclick="() => _menu = !_menu" aria-haspopup="true" aria-expanded="@_menu"><Icon Name="save" /><span class="hide-sm">計画</span><Icon Name="chevron" Small="true" /></button>
+                @if (_menu)
+                {
+                    <div class="menu" @onclick:stopPropagation="true">
+                        <button class="menu-item" @onclick="New"><b>新しい計画</b><small>白紙に近い計画から始める</small></button>
+                        <button class="menu-item" @onclick="Duplicate">この計画を複製<small>条件を変えて比べるときに</small></button>
+                        <button class="menu-item" @onclick="Remove" disabled="@(S.Plans.Count <= 1)">この計画を消す</button>
+                        <hr />
+                        <label class="menu-item" for="open-plans" @onclick="() => _menu = false">計画のファイルを開く…<small>保存した .json</small></label>
+                        <button class="menu-item" @onclick="Save">すべての計画を保存<small>ファイルに書き出す（Ctrl+S）</small></button>
+                        <button class="menu-item" @onclick="Report">レポート<small>印刷して PDF にもできます</small></button>
+                        <hr />
+                        <button class="menu-item" @onclick="Reset">見本に戻す<small>このブラウザーの計画を消す</small></button>
+                    </div>
+                }
+            </div>
+            <button class="icon-btn" @onclick="() => _about = true" title="このアプリについて" aria-label="このアプリについて"><Icon Name="info" /></button>
+        </div>
+    </header>
+    <InputFile id="open-plans" class="hidden-input" OnChange="Open" accept=".json,application/json" />
+
+    <div class="mobile-picker">
+        <select class="input" value="@S.Index" @onchange="e => S.Select(int.Parse(e.Value!.ToString()!, CultureInfo.InvariantCulture))" aria-label="投資計画">
+            @for (int i = 0; i < S.Plans.Count; i++) { <option value="@i">@S.Plans[i].Name</option> }
+        </select>
+    </div>
+
+    <nav class="sidenav" aria-label="目次">
+        @foreach (var g in Groups)
+        {
+            <div class="nav-group">@g.Title</div>
+            @foreach (var (p, icon, label) in g.Items)
+            {
+                <button class="nav-item @(S.Page == p ? "on" : "")" @onclick="() => Go(p)" aria-current="@(S.Page == p ? "page" : null)"><Icon Name="@icon" />@label</button>
+            }
+        }
+        <div class="nav-note">
+            <p class="small muted">見本の病院・診療所はすべて架空です。価格・点数・件数は例なので、実際の判断には見積もりと最新の診療報酬点数表の値を使ってください。</p>
+        </div>
+    </nav>
+
+    <main class="main">
+        <div class="main-inner">
+            @if (S.Plan.Problems() is { Count: > 0 } problems && S.Page != Page.Inputs)
+            {
+                <div class="notice neg" style="margin-bottom:16px"><Icon Name="alert" /><div>入力に直すところがあります: @string.Join(" ", problems) <button class="link-btn" @onclick="() => S.Go(Page.Inputs)">入力へ</button></div></div>
+            }
+            @switch (S.Page)
+            {
+                case Page.Inputs: <InputsPage />; break;
+                case Page.Table: <TablePage />; break;
+                case Page.Financing: <FinancingPage />; break;
+                case Page.Risk: <RiskPage />; break;
+                case Page.Depreciation: <DepreciationPage />; break;
+                case Page.Compare: <ComparePage />; break;
+                case Page.Export: <ExportPage />; break;
+                default: <ResultsPage />; break;
+            }
+        </div>
+    </main>
+
+    <nav class="bottomnav" aria-label="切りかえ">
+        @foreach (var (p, icon, label) in Bottom)
+        {
+            <button class="@(S.Page == p ? "on" : "")" @onclick="() => Go(p)"><Icon Name="@icon" />@label</button>
+        }
+        <button class="@(Bottom.Any(b => b.Item1 == S.Page) ? "" : "on")" @onclick="() => _more = true"><Icon Name="menu" />その他</button>
+    </nav>
+
+    @if (_menu) { <div class="menu-backdrop" @onclick="() => _menu = false"></div> }
+    @if (_more)
+    {
+        <Modal Title="目次" OnClose="() => _more = false">
+            @foreach (var g in Groups)
+            {
+                <div class="nav-group">@g.Title</div>
+                @foreach (var (p, icon, label) in g.Items)
+                {
+                    <button class="nav-item @(S.Page == p ? "on" : "")" @onclick="async () => { await Go(p); _more = false; }"><Icon Name="@icon" />@label</button>
+                }
+            }
+        </Modal>
+    }
+    @if (_about)
+    {
+        <Modal Title="CapexScope について" OnClose="() => _about = false">
+            <p><b>CapexScope</b> は、CT・MRI・内視鏡などの医療機器を入れるかどうかを、お金の面から判断するための計算アプリです。</p>
+            <ul class="small">
+                <li>件数と診療報酬から収益を、保守料・材料費・人件費から費用を見込み、減価償却（法定耐用年数・200% 定率法）と税を入れて、年ごとに手元に残るお金を出します。</li>
+                <li>NPV（正味現在価値）・IRR（内部収益率）・回収期間で判断し、購入・借入・リースを比べ、感度分析とモンテカルロ・シミュレーションで「外れたとき」も見ます。</li>
+                <li>導入の仕訳を LedgerScope（複式簿記の会計システム）に渡せます。</li>
+                <li>計算の部品（CapexScope.Core）は画面から切り離した C# のライブラリで、NPV・IRR・償却率表・返済表を xUnit のテストで確かめています。</li>
+            </ul>
+            <p class="small muted">学習・試算のためのソフトウェアです。税の計算は簡単にしてあり（ほかの事業の利益と相殺できるとする・年単位）、実際の投資の判断や税務の代わりにはなりません。</p>
+            <p class="small">C# / Blazor WebAssembly (.NET 10) ・ © 2026 Haruki Takahashi ・ <a href="https://github.com/haru-ki417/CapexScope" target="_blank" rel="noopener">GitHub</a></p>
+        </Modal>
+    }
+    @if (S.Toast is not null)
+    {
+        <div class="toast @(S.ToastIsError ? "error" : "")" role="status">@S.Toast <button class="link-btn" @onclick="S.CloseToast">閉じる</button></div>
+    }
+</div>
+
+@code {
+    private bool _menu, _more, _about;
+    private DotNetObjectReference<App>? _self;
+
+    private static readonly (string Title, (Page, string, string)[] Items)[] Groups =
+    [
+        ("計画", [(Page.Inputs, "edit", "前提の入力"), (Page.Results, "target", "判断の結果"), (Page.Table, "table", "年ごとの見込み")]),
+        ("分析", [(Page.Financing, "coins", "資金の出し方"), (Page.Risk, "dice", "感度・リスク"), (Page.Depreciation, "line", "減価償却"), (Page.Compare, "compare", "計画の比較")]),
+        ("つなぐ", [(Page.Export, "book", "LedgerScope へ仕訳")]),
+    ];
+
+    private static readonly (Page, string, string)[] Bottom =
+        [(Page.Inputs, "edit", "入力"), (Page.Results, "target", "結果"), (Page.Financing, "coins", "資金"), (Page.Risk, "dice", "リスク")];
+
+    protected override async Task OnInitializedAsync()
+    {
+        S.Changed += OnChanged;
+        await S.RestoreAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _self = DotNetObjectReference.Create(this);
+        await Io.ListenKeysAsync(_self);
+    }
+
+    [JSInvokable]
+    public async Task OnKey(string key)
+    {
+        if (key == "save") await Save();
+        else if (key == "escape") _menu = false;
+        StateHasChanged();
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private async Task Go(Page p)
+    {
+        S.Go(p);
+        await Io.ScrollTopAsync();
+    }
+
+    private async Task New()
+    {
+        _menu = false;
+        await S.AddAsync(new Plan { Name = $"新しい投資計画 {S.Plans.Count + 1}" });
+    }
+
+    private async Task Duplicate()
+    {
+        _menu = false;
+        await S.DuplicateAsync();
+    }
+
+    private async Task Remove()
+    {
+        _menu = false;
+        await S.RemoveAsync();
+    }
+
+    private async Task Save()
+    {
+        _menu = false;
+        await Io.DownloadTextAsync("CapexScope_投資計画.json", "application/json", PlanFile.Save(S.Plans));
+        S.ShowToast("計画をファイルに保存しました。");
+    }
+
+    private async Task Open(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            var text = await Io.DecodeTextAsync(await BrowserIo.ReadFileAsync(e.File, 2 * 1024 * 1024));
+            var plans = PlanFile.Load(text);
+            await S.ReplaceAllAsync(plans);
+            S.ShowToast($"{plans.Count} 件の計画を開きました。");
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or JSException)
+        {
+            S.ShowToast(ex.Message, true);
+        }
+    }
+
+    private async Task Report()
+    {
+        _menu = false;
+        var html = Reports.Plan(S.Plan, S.Uncertainty);
+        if (!await Io.OpenHtmlAsync(html)) await Io.DownloadTextAsync($"{S.Plan.Name}_投資判断.html", "text/html", html);
+    }
+
+    private async Task Reset()
+    {
+        _menu = false;
+        await S.ResetAsync();
+        S.ShowToast("見本の計画に戻しました。");
+    }
+
+    public void Dispose()
+    {
+        S.Changed -= OnChanged;
+        _self?.Dispose();
+    }
+}

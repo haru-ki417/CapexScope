@@ -1,0 +1,94 @@
+@inherits StateComponent
+
+<div class="page-head">
+    <div>
+        <h1>LedgerScope へ仕訳を渡す</h1>
+        <p class="lead">この計画で機器を入れたときの仕訳（取得・借入・最初の決算の減価償却）を作り、LedgerScope（複式簿記の会計システム）で取り込めるファイルにします。</p>
+    </div>
+</div>
+
+<div class="grid side">
+    <div class="card">
+        @if (P.Financing == FinancingKind.Lease)
+        {
+            <div class="notice warn"><Icon Name="alert" /><div>リースは機器を買わないので、取得の仕訳はありません。リース料は、毎月の費用として LedgerScope で記入してください。</div></div>
+        }
+        else
+        {
+            <div class="field-row">
+                <label class="field"><span>導入する日</span><input type="date" class="input" @bind="_acq" /></label>
+                <label class="field"><span>最初の決算日</span><input type="date" class="input" @bind="_fyEnd" /></label>
+                <label class="field"><span>資産の科目</span>
+                    <select class="input" @bind="_account">
+                        <option value="医療用器械備品">医療用器械備品（診療所の科目表）</option>
+                        <option value="備品">備品（商品売買業の科目表）</option>
+                    </select>
+                </label>
+            </div>
+            @if (Preview() is { } preview)
+            {
+                <h3 style="margin:16px 0 8px">作る仕訳</h3>
+                @foreach (var e in preview)
+                {
+                    <div class="entry-preview">
+                        <div class="row"><span class="num">@e.Date</span><b>@e.Description</b>@if (e.Adjusting) { <span class="badge accent">決算整理</span> }</div>
+                        <div class="entry-preview-body">
+                            <div>@foreach (var l in e.Lines.Where(l => l.Side == "debit")) { <div class="row"><span>@l.Account</span><span class="spacer"></span><span class="num">@l.Amount.ToString("#,0", CultureInfo.InvariantCulture)</span></div> }</div>
+                            <div>@foreach (var l in e.Lines.Where(l => l.Side == "credit")) { <div class="row"><span>@l.Account</span><span class="spacer"></span><span class="num">@l.Amount.ToString("#,0", CultureInfo.InvariantCulture)</span></div> }</div>
+                        </div>
+                    </div>
+                }
+                <button class="btn primary" style="margin-top:12px" @onclick="Download"><Icon Name="download" />仕訳のファイル（JSON）</button>
+            }
+            @if (_error is not null) { <div class="notice neg" style="margin-top:10px"><Icon Name="alert" />@_error</div> }
+        }
+    </div>
+    <div class="card">
+        <div class="card-head"><h3>使い方</h3></div>
+        <ol class="small">
+            <li>「仕訳のファイル」を書き出します。</li>
+            <li>LedgerScope で「ファイル → 仕訳を取り込む」を選び、このファイルを開きます。</li>
+            <li>科目は名前で合わせます。LedgerScope の帳簿に同じ名前の科目がないときは、取り込む前に知らせます。</li>
+        </ol>
+        <p class="small muted">減価償却は、導入した月から決算日までの月数で月割りします（1 か月に満たない端数は 1 か月）。</p>
+    </div>
+</div>
+
+@code {
+    private DateOnly _acq = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private DateOnly _fyEnd;
+    private string _account = "医療用器械備品";
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        _fyEnd = new DateOnly(_acq.Month >= 4 ? _acq.Year + 1 : _acq.Year, 3, 31);
+    }
+
+    private sealed record PreviewLine(string Account, string Side, long Amount);
+    private sealed record PreviewEntry(string Date, string Description, bool Adjusting, List<PreviewLine> Lines);
+
+    private List<PreviewEntry>? Preview()
+    {
+        try
+        {
+            _error = null;
+            var node = System.Text.Json.Nodes.JsonNode.Parse(JournalExport.Create(P, new JournalExport.Options(_acq, _fyEnd, _account)))!;
+            return [.. node["entries"]!.AsArray().Select(e => new PreviewEntry(
+                (string)e!["date"]!, (string)e["description"]!, (bool?)e["adjusting"] ?? false,
+                [.. e["lines"]!.AsArray().Select(l => new PreviewLine((string)l!["account"]!, (string)l["side"]!, (long)l["amount"]!))]))];
+        }
+        catch (InvalidOperationException ex) { _error = ex.Message; return null; }
+    }
+
+    private async Task Download()
+    {
+        try
+        {
+            await Io.DownloadTextAsync($"{P.Name}_仕訳.json", "application/json", JournalExport.Create(P, new JournalExport.Options(_acq, _fyEnd, _account)));
+            S.ShowToast("仕訳のファイルを書き出しました。LedgerScope の「仕訳を取り込む」で開けます。");
+        }
+        catch (InvalidOperationException ex) { _error = ex.Message; }
+    }
+}
