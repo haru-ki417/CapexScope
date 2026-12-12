@@ -6,7 +6,7 @@
     double be = Evaluation.BreakEvenCases(P);
     var rows = Projection.Build(P);
 }
-<div class="card summary">
+<div class="card summary mini-cover @tone">
     <div class="verdict @tone"><Icon Name="@(tone == "pos" ? "check" : "alert")" /> @title</div>
     <div class="summary-grid">
         <div><span class="muted small">NPV</span><b class="num @(m.Npv >= 0 ? "pos" : "neg")">@SignedYen(m.Npv)</b></div>

@@ -10,23 +10,29 @@
     var yLabels = years.Select(r => $"{r.Year}年目").ToList();
 }
 
-<div class="page-head">
-    <div>
-        <h1>@P.Name</h1>
-        <p class="lead">@P.Facility ・ @P.EquipmentName ・ 取得価額 @Yen(P.AcquisitionCost) ・ @P.Financing.Label() ・ @P.Years 年</p>
+<section class="cover @tone">
+    <div class="cover-frame">
+        <p class="cover-doc">投資判断の資料</p>
+        <h1 class="cover-title">@P.Name</h1>
+        <p class="cover-sub">@P.Facility</p>
+        <div class="cover-figure">
+            <span>正味現在価値（NPV）</span>
+            <b>@SignedYen(m.Npv)</b>
+        </div>
+        <p class="cover-verdict"><Icon Name="@(tone == "pos" ? "check" : "alert")" /> @title</p>
+        <dl class="cover-terms">
+            <div><dt>機器</dt><dd>@P.EquipmentName</dd></div>
+            <div><dt>取得価額</dt><dd>@Yen(P.AcquisitionCost)</dd></div>
+            <div><dt>資金</dt><dd>@P.Financing.Label()</dd></div>
+            <div><dt>期間</dt><dd>@P.Years 年</dd></div>
+        </dl>
     </div>
-    <div class="actions">
-        <button class="btn" @onclick="() => S.Go(Page.Inputs)"><Icon Name="edit" />前提を変える</button>
-    </div>
-</div>
+    <button class="btn cover-edit no-print" @onclick="() => S.Go(Page.Inputs)"><Icon Name="edit" />前提を変える</button>
+</section>
 
-@if (!string.IsNullOrWhiteSpace(P.Note))
-{
-    <div class="notice" style="margin-bottom:16px"><Icon Name="info" /><div>@P.Note</div></div>
-}
-
-<div class="card verdict-card verdict-@tone" style="margin-bottom:16px">
-    <div class="verdict @tone big"><Icon Name="@(tone == "pos" ? "check" : "alert")" /> @title</div>
+<section class="sheet" style="margin-bottom:16px">
+    <h2 class="sheet-title">判断の根拠</h2>
+    @if (!string.IsNullOrWhiteSpace(P.Note)) { <p class="sheet-note">@P.Note</p> }
     <ul class="points">
         @foreach (var pt in Verdict.Points(P, m, be))
         {
@@ -34,7 +40,7 @@
         }
     </ul>
     <p class="small muted">お金の面の判断です。地域で必要な医療か、医師・技師が確保できるか、建物に置けるかなども合わせて決めます。</p>
-</div>
+</section>
 
 <div class="grid four" style="margin-bottom:16px">
     <div class="card kpi"><div class="kpi-label">NPV（正味現在価値）</div><div class="kpi-value @(m.Npv >= 0 ? "pos" : "neg")">@SignedYen(m.Npv)</div><div class="kpi-sub">割引率 @P.DiscountRatePercent.ToString("0.##", CultureInfo.InvariantCulture)%</div></div>
